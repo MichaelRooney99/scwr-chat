@@ -1,43 +1,49 @@
-import { redirect } from "next/navigation";
-
-import { createClient } from "@/lib/supabase/server";
-import { InfoIcon } from "lucide-react";
-import { FetchDataSteps } from "@/components/tutorial/fetch-data-steps";
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+import { LiveMessages } from "@/components/chat/live-messages";
+import { OnlineUsers } from "@/components/chat/online-users";
+import { sendMessage } from "./actions";
 
-async function UserDetails() {
+async function Chat() {
   const supabase = await createClient();
-  const { data, error } = await supabase.auth.getClaims();
 
-  if (error || !data?.claims) {
-    redirect("/auth/login");
-  }
+  const { data: claims } = await supabase.auth.getClaims();
+  if (!claims?.claims) redirect("/auth/login");
+  const email = claims.claims.email as string;
 
-  return JSON.stringify(data.claims, null, 2);
+  const { data: messages, error } = await supabase
+    .from("messages")
+    .select("id, created_at, email, content")
+    .order("created_at", { ascending: true })
+    .limit(50);
+
+  if (error) return <p>Error: {error.message}</p>;
+
+  return (
+    <div className="flex flex-col gap-4 w-full max-w-xl">
+      <h1 className="font-bold text-2xl">Chat</h1>
+      <OnlineUsers email={email} />
+      <LiveMessages initial={messages} />
+      <form action={sendMessage} className="flex gap-2">
+        <input
+          name="content"
+          required
+          maxLength={500}
+          autoComplete="off"
+          placeholder="Say something..."
+          className="flex-1 border rounded px-3 py-2 bg-background"
+        />
+        <button className="border rounded px-4 py-2">Send</button>
+      </form>
+    </div>
+  );
 }
 
-export default function ProtectedPage() {
+export default function ChatPage() {
   return (
-    <div className="flex-1 w-full flex flex-col gap-12">
-      <div className="w-full">
-        <div className="bg-accent text-sm p-3 px-5 rounded-md text-foreground flex gap-3 items-center">
-          <InfoIcon size="16" strokeWidth={2} />
-          This is a protected page that you can only see as an authenticated
-          user
-        </div>
-      </div>
-      <div className="flex flex-col gap-2 items-start">
-        <h2 className="font-bold text-2xl mb-4">Your user details</h2>
-        <pre className="text-xs font-mono p-3 rounded border max-h-32 overflow-auto">
-          <Suspense>
-            <UserDetails />
-          </Suspense>
-        </pre>
-      </div>
-      <div>
-        <h2 className="font-bold text-2xl mb-4">Next steps</h2>
-        <FetchDataSteps />
-      </div>
-    </div>
+    <Suspense fallback={<p>Loading chat...</p>}>
+      <Chat />
+    </Suspense>
   );
 }
