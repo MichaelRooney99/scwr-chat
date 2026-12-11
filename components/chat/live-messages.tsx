@@ -11,7 +11,36 @@ export type Message = {
   content: string;
 };
 
-export function LiveMessages({ initial }: { initial: Message[] }) {
+// Formats the timestamp in the *viewer's* time zone, e.g. "2:41 PM".
+// It waits until the component is running in the browser: on Vercel the
+// server renders in UTC, so formatting during server rendering would show
+// the wrong hour and cause a hydration mismatch.
+function MessageTime({ iso }: { iso: string }) {
+  const [label, setLabel] = useState("");
+
+  useEffect(() => {
+    setLabel(
+      new Date(iso).toLocaleTimeString([], {
+        hour: "numeric",
+        minute: "2-digit",
+      }),
+    );
+  }, [iso]);
+
+  return (
+    <time dateTime={iso} className="text-xs text-muted-foreground">
+      {label}
+    </time>
+  );
+}
+
+export function LiveMessages({
+  initial,
+  currentEmail,
+}: {
+  initial: Message[];
+  currentEmail: string;
+}) {
   const [messages, setMessages] = useState(initial);
 
   useEffect(() => {
@@ -43,13 +72,41 @@ export function LiveMessages({ initial }: { initial: Message[] }) {
     };
   }, []);
 
+  if (messages.length === 0) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        No messages yet. Say hi!
+      </p>
+    );
+  }
+
   return (
-    <ul className="flex flex-col gap-2">
-      {messages.map((m) => (
-        <li key={m.id}>
-          <span className="font-semibold">{m.email}:</span> {m.content}
-        </li>
-      ))}
+    <ul className="flex flex-col gap-3">
+      {messages.map((m) => {
+        const mine = m.email === currentEmail;
+        return (
+          <li
+            key={m.id}
+            className={`flex flex-col gap-1 ${mine ? "items-end" : "items-start"}`}
+          >
+            <div className="flex items-baseline gap-2">
+              <span className="text-xs font-semibold">
+                {mine ? "You" : m.email}
+              </span>
+              <MessageTime iso={m.created_at} />
+            </div>
+            <p
+              className={`max-w-[80%] rounded-2xl px-3 py-2 break-words ${
+                mine
+                  ? "bg-primary text-primary-foreground rounded-br-sm"
+                  : "bg-muted rounded-bl-sm"
+              }`}
+            >
+              {m.content}
+            </p>
+          </li>
+        );
+      })}
     </ul>
   );
 }

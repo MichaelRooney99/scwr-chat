@@ -24,7 +24,7 @@ async function Chat() {
     <div className="flex flex-col gap-4 w-full max-w-xl">
       <h1 className="font-bold text-2xl">Chat</h1>
       <OnlineUsers email={email} />
-      <LiveMessages initial={messages} />
+      <LiveMessages initial={messages} currentEmail={email} />
       <form action={sendMessage} className="flex gap-2">
         <input
           name="content"
